@@ -35,7 +35,9 @@ export default {
       return new Response(request.method==='HEAD'?null:JSON.stringify(updates),{headers});
     }
     if(path.startsWith('/downloads/')){
-      const name=path.slice(11);
+      let name;
+      try{name=decodeURIComponent(path.slice(11));}
+      catch{return new Response(null,{status:400});}
       if(Object.hasOwn(releases,name))return download(request,env,ctx,releases[name],name);
     }
     if(path.startsWith('/room/') && uuid.test(path.slice(6))){

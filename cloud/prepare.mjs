@@ -8,9 +8,14 @@ await mkdir('work/cloud', {recursive:true});
 const directory=await mkdtemp('work/cloud/assets-');
 await cp('desktop/ui',directory,{recursive:true});
 const manifest={};
-const updates={version:JSON.parse(await readFile('desktop/package.json','utf8')).version,packages:{}};
-for(const platform of ['Windows','Linux']){
-  const name='Discstream-'+platform+'-x64.zip';
+const updates={version:JSON.parse(await readFile('desktop/package.json','utf8')).version,packages:{},namedPackages:{}};
+const packageNames=[
+  ['win32','Discstream-Windows-x64.zip',updates.packages],
+  ['linux','Discstream-Linux-x64.zip',updates.packages],
+  ['win32','Lightone Party-Windows-x64.zip',updates.namedPackages],
+  ['linux','Lightone Party-Linux-x64.zip',updates.namedPackages]
+];
+for(const [system,name,channel] of packageNames){
   const file=await readFile(path.join('downloads',name));
   const packaged=JSON.parse(new AdmZip(file).readAsText('resources/app/package.json'));
   if(packaged.version!==updates.version)throw Error('Rebuild '+name+' before deploying.');
@@ -24,7 +29,7 @@ for(const platform of ['Windows','Linux']){
     await writeFile(directory+part,file.subarray(offset,offset+size));parts.push(part);
   }
   manifest[name]={digest,size:file.length,parts};
-  updates.packages[platform==='Windows'?'win32':'linux']={sha256:digest,size:file.length};
+  channel[system]={sha256:digest,size:file.length};
 }
 await writeFile('work/cloud/manifest.json',JSON.stringify(manifest));
 await writeFile('work/cloud/updates.json',JSON.stringify(updates));

@@ -1,4 +1,4 @@
-﻿const {createHash}=require('node:crypto');
+const {createHash}=require('node:crypto');
 const fs=require('node:fs');
 const files=require('node:fs/promises');
 const path=require('node:path');
@@ -9,8 +9,8 @@ const AdmZip=require('adm-zip');
 
 const origin='https://lightone.party';
 const platforms={
-  win32:{label:'Windows',executable:'Lightone Screensharing.exe'},
-  linux:{label:'Linux',executable:'Discstream'}
+  win32:{label:'Windows',executable:'Lightone Party.exe',legacy:'Lightone Screensharing.exe'},
+  linux:{label:'Linux',executable:'Lightone Party',legacy:'Discstream'}
 };
 const versionPattern=/^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 function newer(version,current){
@@ -22,9 +22,12 @@ async function installedExecutable(directory,version,platform){
   try{
     const metadata=JSON.parse(await files.readFile(path.join(directory,'resources','app','package.json'),'utf8'));
     if(metadata.version!==version)return null;
-    const executable=path.join(directory,platform.executable);
-    await files.access(executable,fs.constants.X_OK);
-    return executable;
+    for(const name of [platform.executable,platform.legacy]){
+      const executable=path.join(directory,name);
+      try{await files.access(executable,fs.constants.X_OK);return executable;}
+      catch{}
+    }
+    return null;
   }catch{return null;}
 }
 async function latestInstalled(root,current,system=process.platform){
@@ -44,9 +47,9 @@ async function prepareUpdate(root,current,system=process.platform){
   if(!platform || process.arch!=='x64')return null;
   const manifest=await fetch(origin+'/app-updates.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!manifest.ok)throw Error('Update manifest unavailable');
-  const {version,packages}=await manifest.json();
+  const {version,namedPackages}=await manifest.json();
   if(!versionPattern.test(version) || !newer(version,current))return null;
-  const {sha256,size}=packages?.[system] || {};
+  const {sha256,size}=namedPackages?.[system] || {};
   if(typeof sha256!=='string' || !/^[a-f0-9]{64}$/.test(sha256) ||
      !Number.isSafeInteger(size) || size<1 || size>512*1024*1024)throw Error('Invalid update metadata');
   root=path.resolve(root);
@@ -57,7 +60,7 @@ async function prepareUpdate(root,current,system=process.platform){
   const stage=await files.mkdtemp(path.join(root,'incoming-'));
   try{
     const archive=path.join(stage,'update.zip');
-    const response=await fetch(origin+'/downloads/Discstream-'+platform.label+'-x64.zip?v='+sha256,{
+    const response=await fetch(origin+'/downloads/Lightone%20Party-'+platform.label+'-x64.zip?v='+sha256,{
       redirect:'error',signal:AbortSignal.timeout(15*60*1000)
     });
     if(!response.ok || !response.body)throw Error('Update download unavailable');

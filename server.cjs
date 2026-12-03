@@ -8,8 +8,10 @@ const publicDir = path.join(__dirname, 'desktop', 'ui');
 const rooms = new Map();
 const types = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.zip':'application/zip'};
 const server = http.createServer((req, res) => {
-  const pathname = new URL(req.url, 'http://localhost').pathname;
-  const download = /^\/downloads\/Discstream-(Windows|Linux)-x64\.zip$/.test(pathname);
+    let pathname;
+  try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}
+  catch{return res.writeHead(400).end();}
+  const download = /^\/downloads\/(?:Discstream|Lightone Party)-(Windows|Linux)-x64\.zip$/.test(pathname);
   const allowed = ['/', '/index.html', '/client.js', '/style.css', '/pcm.js', '/lightone-icon.png'];
   const file = download ? path.join(__dirname, pathname) : path.join(publicDir, pathname === '/' ? 'index.html' : pathname);
   if ((!download && !allowed.includes(pathname)) || !fs.existsSync(file)) {

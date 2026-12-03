@@ -29,13 +29,22 @@ async function build(){
     for(const entry of zip.getEntries().filter(e=>e.entryName.startsWith(prefix+other+'/')))zip.deleteFile(entry);
     const executable=platform==='linux'?'electron':'electron.exe';
     const bin=zip.getEntry(executable);
-    const renamed=platform==='linux'?'Discstream':'Lightone Screensharing.exe';
+    const renamed=platform==='linux'?'Lightone Party':'Lightone Party.exe';
     const binary=bin.getData();
     zip.addFile(renamed,platform==='win32'?await applyWindowsIcon(binary):binary,'',0o100755);
     const appBin=zip.getEntry(renamed);appBin.header.made=bin.header.made;appBin.attr=bin.attr;
     zip.deleteFile(executable);
-    const out=path.resolve('downloads','Discstream-'+label+'-x64.zip');
+    const out=path.resolve('downloads','Lightone Party-'+label+'-x64.zip');
     zip.writeZip(out);console.log(out);
+
+    // Existing 0.2.0 clients expect the previous ZIP and executable names.
+    const legacy=platform==='linux'?'Discstream':'Lightone Screensharing.exe';
+    const attributes=appBin.attr, creator=appBin.header.made;
+    const packagedBinary=appBin.getData();
+    zip.addFile(legacy,packagedBinary,'',0o100755);
+    const legacyBin=zip.getEntry(legacy);legacyBin.header.made=creator;legacyBin.attr=attributes;
+    zip.deleteFile(renamed);
+    zip.writeZip(path.resolve('downloads','Discstream-'+label+'-x64.zip'));
   }
 }
 build().catch(e=>{console.error(e);process.exitCode=1;});
