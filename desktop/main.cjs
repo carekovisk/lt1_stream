@@ -32,7 +32,7 @@ app.whenReady().then(()=>{
     if(url.host!=='app' || !['/index.html','/client.js','/style.css','/pcm.js'].includes(url.pathname))return new Response(null,{status:404});
     return net.fetch(pathToFileURL(path.join(__dirname,'ui',url.pathname)).href);
   });
-  win=new BrowserWindow({title:'Lightone',width:1040,height:730,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
+  win=new BrowserWindow({title:'Lightone Party',width:1040,height:730,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
   win.removeMenu();
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
