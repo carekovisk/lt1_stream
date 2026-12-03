@@ -1,5 +1,6 @@
 const {app,BrowserWindow,ipcMain,desktopCapturer,session,protocol,net} = require('electron');
 const path=require('node:path');
+const {latestInstalled,prepareUpdate,launchUpdate}=require('./updater.cjs');
 const {pathToFileURL}=require('node:url');
 const {execFile}=require('node:child_process');
 const run=require('node:util').promisify(execFile);
@@ -26,13 +27,23 @@ function handler(channel,fn){
     return fn(...args);
   });
 }
-app.whenReady().then(()=>{
+app.whenReady().then(async()=>{
+  const updatesDirectory=path.join(app.getPath('userData'),'releases');
+  const version=app.getVersion();
+  let prepared;
+  if(app.isPackaged){
+    prepared=await latestInstalled(updatesDirectory,version);
+    if(prepared){
+      try{await launchUpdate(prepared);app.quit();return;}
+      catch(error){console.warn('Could not launch prepared update:',error.message);prepared=null;}
+    }
+  }
   protocol.handle('discstream',request=>{
     const url=new URL(request.url);
-    if(url.host!=='app' || !['/index.html','/client.js','/style.css','/pcm.js'].includes(url.pathname))return new Response(null,{status:404});
+    if(url.host!=='app' || !['/index.html','/client.js','/style.css','/pcm.js','/lightone-icon.png'].includes(url.pathname))return new Response(null,{status:404});
     return net.fetch(pathToFileURL(path.join(__dirname,'ui',url.pathname)).href);
   });
-  win=new BrowserWindow({title:'Lightone Party',width:1040,height:730,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
+  win=new BrowserWindow({title:'Lightone Party',icon:path.join(__dirname,'ui','lightone-icon.png'),width:1040,height:730,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
   win.removeMenu();
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
@@ -58,6 +69,27 @@ app.whenReady().then(()=>{
     }catch(error){selected=null;end();throw error;}
   });
   handler('stop',()=>{selected=null;end();});
+  handler('restart-update',async()=>{
+    if(!prepared)return;
+    await launchUpdate(prepared);
+    app.quit();
+  });
+  if(app.isPackaged){
+    let checking=false;
+    const showUpdate=()=>{if(prepared && !win.isDestroyed())win.webContents.send('update-ready');};
+    async function checkUpdate(){
+      if(checking)return;
+      checking=true;
+      try{
+        prepared=(await prepareUpdate(updatesDirectory,version)) || prepared;
+        showUpdate();
+      }catch(error){console.warn('Could not prepare update:',error.message);}
+      finally{checking=false;}
+    }
+    win.webContents.on('did-finish-load',showUpdate);
+    setTimeout(checkUpdate,5000).unref();
+    setInterval(checkUpdate,6*60*60*1000).unref();
+  }
   win.loadURL(ui);
 });
 app.on('window-all-closed',()=>{try{end();}finally{app.quit();}});

@@ -4,11 +4,40 @@ const status=message=>{el('status').textContent=message;};
 const desktop=window.discstream;
 const firefox=!desktop && /Firefox\//.test(navigator.userAgent);
 const sessions=new Map();
+const qualityProfiles={
+  '480':{width:854,height:480,fps:30,bitrate:1000000},
+  '720':{width:1280,height:720,fps:30,bitrate:2200000},
+  '1080':{width:1920,height:1080,fps:30,bitrate:4000000},
+  '1080-60':{width:1920,height:1080,fps:60,bitrate:6500000}
+};
+const quality=el('quality');
+const savedQuality=localStorage.getItem('streamQuality');
+if(Object.hasOwn(qualityProfiles,savedQuality))quality.value=savedQuality;
+el('qualityField').hidden=firefox;
+quality.onchange=()=>{
+  localStorage.setItem('streamQuality',quality.value);
+  for(const session of sessions.values())if(session.videoSender)updateQuality(session);
+};
+function updateQuality(session){
+  session.qualityUpdate=(session.qualityUpdate || Promise.resolve()).then(async()=>{
+    const sender=session.videoSender;
+    const params=sender.getParameters();
+    if(!params.encodings?.length)return;
+    const profile=qualityProfiles[quality.value];
+    const {width=0,height=0}=sender.track.getSettings();
+    const scale=Math.max(1,Math.max(width,height)/profile.width,Math.min(width,height)/profile.height);
+    Object.assign(params.encodings[0],{scaleResolutionDownBy:scale,maxFramerate:profile.fps,maxBitrate:profile.bitrate});
+    await sender.setParameters(params);
+  }).catch(()=>{
+    if(session.pc.signalingState!=='closed')status('O navegador não conseguiu aplicar a qualidade selecionada.');
+  });
+  return session.qualityUpdate;
+}
 let socket, self, invite, members=[], iceServers=[], watching, local, context, offAudio;
 const uuid=/^#[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 el('nickname').value=localStorage.getItem('name') || '';
 if(desktop){
-  el('linkField').hidden=false; el('link').required=true;
+  el('linkField').hidden=false; el('link').required=true; el('createRoom').hidden=false;
   el('link').value=localStorage.getItem('invite') || '';
 }else{
   if(!uuid.test(location.hash)) history.replaceState(null,'','#'+crypto.randomUUID());
@@ -16,14 +45,36 @@ if(desktop){
   el('notice').hidden=!firefox;
   el('edge').href='microsoft-edge:'+invite.href;
 }
+desktop?.onUpdateReady?.(()=>{el('restartUpdate').hidden=false;});
+if(desktop)el('restartUpdate').onclick=async()=>{
+  const button=el('restartUpdate');
+  button.disabled=true;
+  try{await desktop.restartUpdate();}
+  catch{status('Não foi possível reiniciar para atualizar. Tente novamente.');}
+  finally{button.disabled=false;}
+};
 el('invite').onclick=async()=>{
   try{await navigator.clipboard.writeText(invite.href);status('Convite copiado.');}
   catch{status(invite.href);}
 };
 function send(message){if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(message));}
+function updateViewers(){
+  const connected=new Set();
+  for(const session of sessions.values()){
+    if(session.upload && session.pc.connectionState==='connected')connected.add(session.peer);
+  }
+  const viewers=members.filter(person=>connected.has(person.id));
+  el('viewerCount').textContent='Espectadores ('+viewers.length+')';
+  el('noViewers').hidden=viewers.length>0;
+  el('viewerList').replaceChildren(...viewers.map(person=>{
+    const item=document.createElement('li');
+    item.textContent=person.name;
+    return item;
+  }));
+}
 function discard(key){
   const s=sessions.get(key);
-  if(s){s.pc.close();sessions.delete(key);}
+  if(s){s.pc.close();sessions.delete(key);if(s.upload)updateViewers();}
   if(watching===key){
     watching=null;el('screen').srcObject=null;el('screen').hidden=true;
     el('empty').hidden=false;el('title').textContent='Transmissões';updateSelection();
@@ -49,6 +100,7 @@ function makePeer(peer,key,upload){
     el('screen').play().catch(()=>status('Clique em reproduzir para assistir com áudio.'));
   };
   pc.onconnectionstatechange=()=>{
+    if(upload)updateViewers();
     if(pc.connectionState==='failed'){
       if(key===watching)status('Falha na conexão. Clique no LIVE para tentar novamente.');
       discard(key);
@@ -109,15 +161,20 @@ async function message(m){
     self=m.id;iceServers=m.iceServers;el('entry').hidden=true;el('room').hidden=false;el('invite').hidden=false;
     status('Você entrou na sala.');return;
   }
-  if(m.type==='members'){members=m.members;draw();return;}
+  if(m.type==='members'){members=m.members;draw();updateViewers();return;}
   let s=sessions.get(m.session);
   const reply=(type,data)=>send({type,data,to:m.from,session:m.session});
   if(m.type==='watch'){
     if(!local || s)return;
     for(const [k,existing] of sessions)if(existing.upload && existing.peer===m.from)discard(k);
     s=makePeer(m.from,m.session,true);
-    for(const track of local.getTracks())s.pc.addTrack(track,local);
-    await s.pc.setLocalDescription(await s.pc.createOffer());reply('offer',s.pc.localDescription);return;
+    for(const track of local.getTracks()){
+      const sender=s.pc.addTrack(track,local);
+      if(track.kind==='video')s.videoSender=sender;
+    }
+    await s.pc.setLocalDescription(await s.pc.createOffer());
+    if(s.videoSender)await updateQuality(s);
+    reply('offer',s.pc.localDescription);return;
   }
   if(!s || s.peer!==m.from)return;
   if(m.type==='leave-stream'){discard(m.session);return;}
@@ -133,17 +190,26 @@ async function message(m){
 }
 el('entry').onsubmit=event=>{
   event.preventDefault();
-  const name=el('nickname').value.trim();if(!name)return;
+  joinRoom(false);
+};
+if(desktop)el('createRoom').onclick=()=>joinRoom(true);
+function joinRoom(creating){
+  const name=el('nickname').value.trim();
+  if(!name){
+    status('Informe seu nome para continuar.');
+    el('nickname').focus();return;
+  }
+  if(socket && [WebSocket.CONNECTING,WebSocket.OPEN].includes(socket.readyState))return;
   try{
     if(desktop){
-      invite=new URL(el('link').value);
+      invite=new URL(creating?'https://lightone.party/#'+crypto.randomUUID():el('link').value);
       if(!uuid.test(invite.hash) || (invite.protocol!=='https:' && !(invite.protocol==='http:' && ['localhost','127.0.0.1'].includes(invite.hostname))))throw Error('Cole o link HTTPS completo da sala.');
-      localStorage.setItem('invite',invite.href);
+      el('link').value=invite.href;localStorage.setItem('invite',invite.href);
     }
     localStorage.setItem('name',name);
     const url=new URL('/room/'+invite.hash.slice(1),invite);url.protocol=invite.protocol==='https:'?'wss:':'ws:';
     socket=new WebSocket(url);
-    el('entry').querySelector('button').disabled=true;
+    for(const button of el('entry').querySelectorAll('button'))button.disabled=true;
     socket.onopen=()=>send({type:'join',name});
     let pending=Promise.resolve();
     socket.onmessage=event=>{pending=pending.then(()=>message(JSON.parse(event.data))).catch(e=>status(e.message));};
@@ -153,7 +219,7 @@ el('entry').onsubmit=event=>{
       if(el('audioReminder').open)el('audioReminder').close();
       if(el('picker').open)el('picker').close('cancel');
       stopShare();el('room').hidden=true;el('invite').hidden=true;el('entry').hidden=false;
-      el('entry').querySelector('button').disabled=false;status('Sala desconectada. Entre novamente.');
+      for(const button of el('entry').querySelectorAll('button'))button.disabled=false;status('Sala desconectada. Entre novamente.');
     };
   }catch(e){status(e.message);}
 };
@@ -180,7 +246,7 @@ async function nativeCapture(monitor){
     const bytes=new Uint8Array(data);node.port.postMessage(bytes.buffer,[bytes.buffer]);
   });
   await desktop.select(el('windowList').value,Number(el('processList').value));
-  const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:60}},audio:false});
   stream.addTrack(dest.stream.getAudioTracks()[0]);return stream;
 }
 let audioSource;
@@ -195,7 +261,7 @@ function pickGameMonitor(){
       requested=true;
       dialog.close();
       resolve(navigator.mediaDevices.getDisplayMedia({
-        video:{displaySurface:'monitor'},audio:false,systemAudio:'exclude',surfaceSwitching:'exclude'
+        video:{displaySurface:'monitor',frameRate:{ideal:60}},audio:false,systemAudio:'exclude',surfaceSwitching:'exclude'
       }));
     };
     dialog.showModal();
@@ -203,7 +269,7 @@ function pickGameMonitor(){
 }
 function stopShare(){
   if(el('monitorDialog').open)el('monitorDialog').close();
-  el('preview').srcObject=null;el('preview').hidden=true;
+  el('preview').srcObject=null;el('preview').hidden=true;el('viewers').hidden=true;el('viewers').open=false;
   audioSource?.getTracks().forEach(track=>track.stop());audioSource=null;
   const previous=local;local=null;
   previous?.getTracks().forEach(t=>t.stop());
@@ -244,7 +310,7 @@ el('audioOk').onclick=async()=>{
   try{
     const monitor=shareMonitor;
     local=desktop?await nativeCapture(monitor):await navigator.mediaDevices.getDisplayMedia({
-      video:{displaySurface:'window'},audio:true,windowAudio:'window',systemAudio:'exclude',monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude'
+      video:{displaySurface:'window',frameRate:{ideal:60}},audio:true,windowAudio:'window',systemAudio:'exclude',monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude'
     });
     if(socket!==connection || connection.readyState!==WebSocket.OPEN)throw Error('Entre novamente na sala.');
     if(!desktop && local.getVideoTracks()[0]?.getSettings().displaySurface!=='window')throw Error('Selecione a janela do jogo.');
@@ -261,7 +327,7 @@ el('audioOk').onclick=async()=>{
       }
       screen.addTrack(gameAudio);local=screen;
     }
-    el('preview').srcObject=local;el('preview').hidden=false;
+    el('preview').srcObject=local;el('preview').hidden=false;el('viewers').hidden=false;updateViewers();
     local.getAudioTracks()[0].onended=()=>stopShare();
     local.getVideoTracks()[0].onended=()=>{stopShare();status('Compartilhamento encerrado.');};
     send({type:'live',value:true});el('share').textContent='Encerrar transmissão';status(monitor?'Transmitindo o monitor inteiro com o áudio do jogo.':'Transmitindo a janela selecionada.');

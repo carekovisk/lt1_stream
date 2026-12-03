@@ -14,6 +14,7 @@
     "@electron/get": "^5.0.0",
     "adm-zip": "^0.5.16",
     "electron": "45.6.1",
+    "resedit": "^3.1.1",
     "wrangler": "^4.170.0"
   }
 }

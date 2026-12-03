@@ -10,7 +10,7 @@ O Edge no Windows solicita a janela do jogo e áudio de janela. O Firefox recebe
 
 ## Aplicativos portáteis x64
 
-Os arquivos em downloads são servidos pelos links da sala. Extraia todo o ZIP em uma pasta. No Windows, execute Lightone Screensharing.exe. No Linux, extraia com unzip e execute ./Discstream em uma sessão gráfica com suporte a aplicativos Electron. O aplicativo pede o convite e o nome antes de entrar.
+Os arquivos em downloads são servidos pelos links da sala. Extraia todo o ZIP em uma pasta. No Windows, execute Lightone Screensharing.exe. No Linux, extraia com unzip e execute ./Discstream em uma sessão gráfica com suporte a aplicativos Electron. No aplicativo, informe seu nome e cole um convite para entrar ou clique em Criar nova sala. A nova sala usa lightone.party e o convite fica disponível em Copiar convite.
 
 Ao compartilhar, escolha a janela e o processo do jogo. No Wayland, o portal do desktop também pode solicitar a seleção da fonte. A captura de áudio inclui o processo escolhido e seus filhos. Escolha o jogo diretamente: um launcher pode ter vários programas filhos. A saída de áudio e o microfone do Discord continuam configurados como antes.
 
@@ -30,6 +30,12 @@ Para republicar uma versão, gere os ZIPs em downloads e execute na raiz:
     npx wrangler deploy --config work/cloud/deploy.json
 
 Os ZIPs são armazenados em partes estáticas identificadas pelo hash da versão. O Worker entrega cada arquivo completo por streaming no endereço /downloads/Discstream-{Windows,Linux}-x64.zip. O pacote recebido deve ter o SHA-256 de downloads na máquina de build.
+
+## Atualizações automáticas
+
+A partir da versão 0.2.0, os aplicativos portáteis de Windows e Linux x64 verificam novas versões em lightone.party. Quando há uma versão mais recente, o aplicativo baixa o ZIP em segundo plano, verifica o SHA-256 e prepara uma cópia na pasta de dados do usuário. Clique em Reiniciar para atualizar, ou abra o aplicativo de novo para usar a versão preparada. O aplicativo preserva o processo em execução até o usuário reiniciar ou fechar.
+
+Antes de publicar uma nova versão do aplicativo, atualize a versão em desktop com npm version patch --prefix desktop --no-git-tag-version e gere novamente os dois ZIPs. O manifesto de atualização e os arquivos são publicados juntos.
 
 ## Gerar os pacotes
 

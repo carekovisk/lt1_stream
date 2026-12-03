@@ -1,13 +1,26 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ws: wss:; media-src 'self' blob:; object-src 'none'; base-uri 'none'"><title>Lightone Party</title><link rel="stylesheet" href="style.css"><script defer src="client.js"></script></head>
-<body><header><b class="brand"><i class="brandmark" aria-hidden="true">L</i>Lightone</b><button id="invite" hidden>Copiar convite</button></header>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ws: wss:; media-src 'self' blob:; object-src 'none'; base-uri 'none'"><title>Lightone Party</title><link rel="icon" type="image/png" href="lightone-icon.png"><link rel="stylesheet" href="style.css"><script defer src="client.js"></script></head>
+<body><header><b class="brand"><img class="brandmark" src="lightone-icon.png" alt="">Lightone</b><div class="header-actions"><button id="restartUpdate" hidden>Reiniciar para atualizar</button><button id="invite" hidden>Copiar convite</button></div></header>
 <aside id="notice" hidden><strong>Vai transmitir pelo Firefox?</strong><p>Para compartilhar o som do jogo, abra este convite no Edge no Windows ou baixe o aplicativo. Você pode assistir aqui.</p><a id="edge">Abrir no Edge</a> <a href="/downloads/Discstream-Windows-x64.zip">Baixar para Windows</a> <a href="/downloads/Discstream-Linux-x64.zip">Baixar para Linux</a></aside>
-<main><form id="entry"><h1>Entrar na sala</h1><label id="linkField" hidden>Link do convite<input type="url" id="link" placeholder="https://…/#…"></label><label>Seu nome<input id="nickname" required maxlength="40" autocomplete="nickname"></label><button>Entrar</button></form>
+<main><form id="entry"><h1>Entrar na sala</h1><label id="linkField" hidden>Link do convite<input type="url" id="link" placeholder="https://…/#…"></label><label>Seu nome<input id="nickname" required maxlength="40" autocomplete="nickname"></label><div class="entry-actions"><button type="submit">Entrar</button><button id="createRoom" type="button" hidden>Criar nova sala</button></div></form>
 <section id="room" hidden>
   <aside class="sidebar" aria-label="Sala">
     <div class="channel"><span class="monitor small" aria-hidden="true"></span>Sala de telas</div>
     <h2 class="roster-title" id="rosterTitle">Participantes <span id="count">0</span></h2>
     <ul id="members" aria-labelledby="rosterTitle"></ul>
-    <div class="actions"><video id="preview" aria-label="Prévia da sua transmissão" autoplay muted playsinline hidden></video><button id="share">Compartilhar tela</button></div>
+    <div class="actions"><video id="preview" aria-label="Prévia da sua transmissão" autoplay muted playsinline hidden></video>
+<details id="viewers" hidden>
+  <summary id="viewerCount">Espectadores (0)</summary>
+  <p id="noViewers">Ninguém está assistindo ainda.</p>
+  <ul id="viewerList"></ul>
+</details>
+<label id="qualityField" hidden>Qualidade da transmissão
+  <select id="quality">
+    <option value="480">480p · 30 fps</option>
+    <option value="720">720p · 30 fps</option>
+    <option value="1080" selected>1080p · 30 fps</option>
+    <option value="1080-60">1080p · 60 fps</option>
+  </select>
+</label><button id="share">Compartilhar tela</button></div>
   </aside>
   <article class="stage">
     <div class="stage-heading"><span class="monitor small" aria-hidden="true"></span><h1 id="title">Transmissões</h1></div>

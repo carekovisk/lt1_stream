@@ -1,4 +1,5 @@
 import releases from '../work/cloud/manifest.json';
+import updates from '../work/cloud/updates.json';
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const signals=new Set(['watch','offer','answer','ice','leave-stream']);
 
@@ -29,6 +30,10 @@ export default {
       return Response.redirect(url,302);
     }
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
+    if(path==='/app-updates.json'){
+      const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
+      return new Response(request.method==='HEAD'?null:JSON.stringify(updates),{headers});
+    }
     if(path.startsWith('/downloads/')){
       const name=path.slice(11);
       if(Object.hasOwn(releases,name))return download(request,env,ctx,releases[name],name);

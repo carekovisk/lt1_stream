@@ -1,15 +1,19 @@
 import {createHash} from 'node:crypto';
 import {mkdir, mkdtemp, cp, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import AdmZip from 'adm-zip';
 
 // Pack each portable download into cacheable static assets, then serve the original ZIP as a stream.
 await mkdir('work/cloud', {recursive:true});
 const directory=await mkdtemp('work/cloud/assets-');
 await cp('desktop/ui',directory,{recursive:true});
 const manifest={};
+const updates={version:JSON.parse(await readFile('desktop/package.json','utf8')).version,packages:{}};
 for(const platform of ['Windows','Linux']){
   const name='Discstream-'+platform+'-x64.zip';
   const file=await readFile(path.join('downloads',name));
+  const packaged=JSON.parse(new AdmZip(file).readAsText('resources/app/package.json'));
+  if(packaged.version!==updates.version)throw Error('Rebuild '+name+' before deploying.');
   const digest=createHash('sha256').update(file).digest('hex');
   const prefix='/release/'+digest;
   await mkdir(directory+prefix,{recursive:true});
@@ -20,8 +24,10 @@ for(const platform of ['Windows','Linux']){
     await writeFile(directory+part,file.subarray(offset,offset+size));parts.push(part);
   }
   manifest[name]={digest,size:file.length,parts};
+  updates.packages[platform==='Windows'?'win32':'linux']={sha256:digest,size:file.length};
 }
 await writeFile('work/cloud/manifest.json',JSON.stringify(manifest));
+await writeFile('work/cloud/updates.json',JSON.stringify(updates));
 const config=JSON.parse(await readFile('cloud/wrangler.json','utf8'));
 config.assets.directory=path.resolve(directory);
 config.main=path.resolve('cloud/worker.mjs');

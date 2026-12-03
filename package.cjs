@@ -1,6 +1,20 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const AdmZip=require('adm-zip');
+async function applyWindowsIcon(binary){
+  const {Data,NtExecutable,NtExecutableResource,Resource}=await import('resedit');
+  const icon=fs.readFileSync(path.join(__dirname,'desktop','ui','lightone-icon.png'));
+  const executable=NtExecutable.from(binary,{ignoreCert:true});
+  const resources=NtExecutableResource.from(executable);
+  const image=Data.RawIconItem.from(icon,icon.readUInt32BE(16),icon.readUInt32BE(20),32);
+  const groups=Resource.IconGroupEntry.fromEntries(resources.entries);
+  if(!groups.length)throw new Error('Electron executable has no icon group.');
+  for(const group of groups){
+    Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group.lang,[image]);
+  }
+  resources.outputResource(executable);
+  return Buffer.from(executable.generate());
+}
 async function build(){
   const {downloadArtifact}=await import('@electron/get');
   const version=require('./package.json').devDependencies.electron;
@@ -16,7 +30,8 @@ async function build(){
     const executable=platform==='linux'?'electron':'electron.exe';
     const bin=zip.getEntry(executable);
     const renamed=platform==='linux'?'Discstream':'Lightone Screensharing.exe';
-    zip.addFile(renamed,bin.getData(),'',0o100755);
+    const binary=bin.getData();
+    zip.addFile(renamed,platform==='win32'?await applyWindowsIcon(binary):binary,'',0o100755);
     const appBin=zip.getEntry(renamed);appBin.header.made=bin.header.made;appBin.attr=bin.attr;
     zip.deleteFile(executable);
     const out=path.resolve('downloads','Discstream-'+label+'-x64.zip');
