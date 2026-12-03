@@ -1,0 +1,10 @@
+node_modules/
+downloads/
+work/
+.env
+.wrangler/
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key

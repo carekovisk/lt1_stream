@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discstream · Teste de áudio</title>
+<style>
+:root{color-scheme:dark;font:17px/1.55 system-ui;background:#13161d;color:#f3f4fa}
+main{max-width:42rem;margin:8vh auto;padding:1.5rem}
+h1{line-height:1.15} li{margin:.65rem 0}
+button{font:inherit;border:0;border-radius:.6rem;padding:.7rem 1.1rem;background:#aebaff;color:#101729;cursor:pointer}
+button:disabled{opacity:.5} audio{display:block;width:100%} [hidden]{display:none}
+</style>
+<main>
+<h1>Teste de áudio da janela</h1>
+<p>Use o jogo e o Discord no mesmo dispositivo de saída. A gravação fica neste navegador.</p>
+<ol>
+<li>Selecione a janela do jogo e habilite o áudio da janela no seletor, se disponível.</li>
+<li>Faça som só no jogo. Depois silencie o jogo e peça a alguém para falar no Discord.</li>
+<li>Por fim, deixe os dois tocarem juntos. Encerre e ouça a gravação.</li>
+</ol>
+<button id="start">Selecionar janela</button>
+<button id="stop" hidden>Encerrar e ouvir</button>
+<p id="status" role="status">Aguardando seleção.</p>
+<p id="details" hidden></p><audio id="review" controls hidden></audio>
+<p>Para aprovar, o primeiro trecho deve conter o jogo, o segundo deve ficar silencioso e o terceiro deve conter apenas o jogo.</p>
+</main>
+<script>
+const start = document.querySelector('#start');
+const stop = document.querySelector('#stop');
+const statusLine = document.querySelector('#status');
+const review = document.querySelector('#review');
+let recording;
+let recordingUrl;
+start.onclick = async () => {
+  start.disabled = true;
+  statusLine.textContent = 'Aguardando o navegador concluir a seleção…';
+  const details = document.querySelector('#details');
+  details.hidden = true;
+  let etapa = 'Seleção da janela';
+  review.pause();
+  review.hidden = true;
+  review.removeAttribute('src');
+  if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+  let stream;
+  const release = () => stream?.getTracks().forEach(track => track.stop());
+  try {
+    if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder)
+      throw new Error('Abra este arquivo no Chrome ou Edge para desktop.');
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {displaySurface: 'window'}, audio: true,
+      windowAudio: 'window', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude',
+      surfaceSwitching: 'exclude'
+    });
+    etapa = 'Verificação da captura';
+    const video = stream.getVideoTracks()[0];
+    const audio = stream.getAudioTracks()[0];
+    const surface = video?.getSettings().displaySurface;
+    details.textContent = 'Tipo informado: ' + (surface || 'não informado') +
+      ' · Faixas de vídeo: ' + stream.getVideoTracks().length +
+      ' · Faixas de áudio: ' + stream.getAudioTracks().length;
+    details.hidden = false;
+    if (!video) throw new Error('O navegador não entregou vídeo.');
+    if (surface && surface !== 'window')
+      throw new Error('A fonte informada pelo navegador precisa ser uma janela de aplicativo.');
+    if (!audio) throw new Error('O navegador entregou vídeo sem faixa de áudio. Para gravar o som do jogo neste PC, use o Edge.');
+    if (!surface) throw new Error('O navegador omitiu o tipo de fonte. Não foi possível confirmar a captura de uma janela.');
+    etapa = 'Início da gravação';
+    recording = new MediaRecorder(new MediaStream([audio]));
+    const chunks = [];
+    let failed = false;
+    recording.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recording.onerror = () => { failed = true; finish(); };
+    recording.onstop = () => {
+      release();
+      stop.hidden = true;
+      start.disabled = false;
+      if (failed || !chunks.length) {
+        statusLine.textContent = 'Falha na gravação. Repita o teste.';
+        return;
+      }
+      recordingUrl = URL.createObjectURL(new Blob(chunks, {type: recording.mimeType}));
+      review.src = recordingUrl;
+      review.hidden = false;
+      statusLine.textContent = 'Captura encerrada. Reproduza os três trechos para conferir o isolamento.';
+    };
+    function finish() {
+      if (recording.state !== 'inactive') recording.stop();
+      release();
+    }
+    stop.onclick = finish;
+    video.onended = audio.onended = finish;
+    recording.start();
+    stop.hidden = false;
+    statusLine.textContent = 'Gravando. Faça os três trechos do teste.';
+  } catch (error) {
+    release();
+    start.disabled = false;
+    start.textContent = 'Tentar novamente';
+    statusLine.textContent = etapa + ' — ' + (error.message || error.name);
+  }
+};
+</script>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ws: wss:; media-src 'self' blob:; object-src 'none'; base-uri 'none'"><title>Lightone</title><link rel="stylesheet" href="style.css"><script defer src="client.js"></script></head>
+<body><header><b class="brand"><i class="brandmark" aria-hidden="true">L</i>Lightone</b><button id="invite" hidden>Copiar convite</button></header>
+<aside id="notice" hidden><strong>Vai transmitir pelo Firefox?</strong><p>Para compartilhar o som do jogo, abra este convite no Edge no Windows ou baixe o aplicativo. Você pode assistir aqui.</p><a id="edge">Abrir no Edge</a> <a href="/downloads/Discstream-Windows-x64.zip">Baixar para Windows</a> <a href="/downloads/Discstream-Linux-x64.zip">Baixar para Linux</a></aside>
+<main><form id="entry"><h1>Entrar na sala</h1><label id="linkField" hidden>Link do convite<input type="url" id="link" placeholder="https://…/#…"></label><label>Seu nome<input id="nickname" required maxlength="40" autocomplete="nickname"></label><button>Entrar</button></form>
+<section id="room" hidden>
+  <aside class="sidebar" aria-label="Sala">
+    <div class="channel"><span class="monitor small" aria-hidden="true"></span>Sala de telas</div>
+    <h2 class="roster-title" id="rosterTitle">Participantes <span id="count">0</span></h2>
+    <ul id="members" aria-labelledby="rosterTitle"></ul>
+    <div class="actions"><video id="preview" aria-label="Prévia da sua transmissão" autoplay muted playsinline hidden></video><button id="share">Compartilhar tela</button></div>
+  </aside>
+  <article class="stage">
+    <div class="stage-heading"><span class="monitor small" aria-hidden="true"></span><h1 id="title">Transmissões</h1></div>
+    <div class="player"><div id="empty"><span class="monitor large" aria-hidden="true"></span><h2 id="emptyTitle">Nenhuma transmissão ao vivo</h2><p id="emptyHint">Compartilhe sua tela para começar.</p></div><video id="screen" controls autoplay playsinline hidden></video></div>
+  </article>
+</section>
+<p id="status" role="status"></p></main>
+<dialog id="shareMode" aria-labelledby="shareModeTitle" aria-describedby="shareModeHint">
+  <h2 id="shareModeTitle">O que você quer compartilhar?</h2>
+  <p id="shareModeHint">Alguns jogos e aplicativos podem aparecer cinza ou sem imagem ao compartilhar só a janela. Nesses casos, escolha a tela inteira.</p>
+  <div class="mode-options">
+    <button type="button" id="wholeScreen">Tela inteira</button>
+    <button type="button" id="singleApp">Somente um aplicativo</button>
+  </div>
+</dialog>
+<dialog id="audioReminder" aria-labelledby="audioTitle" aria-describedby="audioInstruction">
+  <h2 id="audioTitle">Compartilhar com áudio</h2>
+  <p id="audioInstruction">Ao escolher a janela do jogo, lembre-se de ativar a opção de compartilhar também o áudio do aplicativo.</p>
+  <button type="button" id="audioOk" autofocus>OK</button>
+</dialog>
+<dialog id="monitorDialog" aria-labelledby="monitorTitle">
+  <h2 id="monitorTitle">Selecionar o monitor do jogo</h2>
+  <p>O áudio da janela está pronto. Escolha agora o monitor que será mostrado por inteiro.</p>
+  <button type="button" id="cancelMonitor">Cancelar</button>
+  <button type="button" id="pickMonitor">Escolher monitor</button>
+</dialog>
+<dialog id="picker"><form method="dialog"><h2>Compartilhar aplicativo</h2><label><span id="sourceKind">Janela</span><select id="windowList"></select></label><label>Áudio do jogo<select id="processList"></select></label><button value="cancel" formnovalidate>Cancelar</button><button value="ok" id="confirm">Compartilhar</button></form></dialog></body></html>

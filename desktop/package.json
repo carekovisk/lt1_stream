@@ -1,0 +1,8 @@
+{
+  "name": "discstream-desktop",
+  "version": "0.1.0",
+  "main": "main.cjs",
+  "dependencies": {
+    "loopback-capture": "5.0.0"
+  }
+}

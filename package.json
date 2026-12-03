@@ -1,0 +1,19 @@
+{
+  "name": "discstream",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs",
+    "desktop": "electron desktop",
+    "package": "node package.cjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@electron/get": "^5.0.0",
+    "adm-zip": "^0.5.16",
+    "electron": "45.6.1",
+    "wrangler": "^4.170.0"
+  }
+}
