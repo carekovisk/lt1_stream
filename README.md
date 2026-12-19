@@ -33,7 +33,7 @@ Os ZIPs são armazenados em partes estáticas identificadas pelo hash da versão
 
 ## Atualizações automáticas
 
-A partir da versão 0.2.0, os aplicativos portáteis de Windows e Linux x64 verificam novas versões em lightone.party. Quando há uma versão mais recente, o aplicativo baixa o ZIP em segundo plano, verifica o SHA-256 e prepara uma cópia na pasta de dados do usuário. Clique em Reiniciar para atualizar, ou abra o aplicativo de novo para usar a versão preparada. O aplicativo preserva o processo em execução até o usuário reiniciar ou fechar.
+A partir da versão 0.2.0, os aplicativos portáteis de Windows e Linux x64 verificam novas versões em lightone.party. Quando há uma versão mais recente, o aplicativo baixa o ZIP em segundo plano, verifica o SHA-256 e prepara uma cópia na pasta de dados do usuário. A partir da versão 0.2.6, o aplicativo verifica a versão ao abrir. Quando encontra uma atualização, mostra o progresso do download e bloqueia o acesso à sala até que o usuário clique em Reiniciar para usar e abra a nova versão.
 
 Antes de publicar uma nova versão do aplicativo, atualize a versão em desktop com npm version patch --prefix desktop --no-git-tag-version e gere novamente os dois ZIPs. O manifesto de atualização e os arquivos são publicados juntos.
 

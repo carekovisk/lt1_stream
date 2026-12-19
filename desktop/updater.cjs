@@ -4,7 +4,6 @@ const files=require('node:fs/promises');
 const path=require('node:path');
 const {Readable,Transform}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
-const {spawn}=require('node:child_process');
 const AdmZip=require('adm-zip');
 
 const origin='https://lightone.party';
@@ -30,31 +29,22 @@ async function installedExecutable(directory,version,platform){
     return null;
   }catch{return null;}
 }
-async function latestInstalled(root,current,system=process.platform){
-  const platform=platforms[system];
-  if(!platform)return null;
-  const entries=await files.readdir(root,{withFileTypes:true}).catch(()=>[]);
-  const versions=entries.filter(e=>e.isDirectory() && versionPattern.test(e.name) && newer(e.name,current))
-    .map(e=>e.name).sort((a,b)=>newer(a,b)?-1:1);
-  for(const version of versions){
-    const executable=await installedExecutable(path.join(root,version),version,platform);
-    if(executable)return executable;
-  }
-  return null;
-}
-async function prepareUpdate(root,current,system=process.platform){
+async function prepareUpdate(root,current,system=process.platform,onAvailable,onProgress){
   const platform=platforms[system];
   if(!platform || process.arch!=='x64')return null;
   const manifest=await fetch(origin+'/app-updates.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!manifest.ok)throw Error('Update manifest unavailable');
   const {version,namedPackages}=await manifest.json();
-  if(!versionPattern.test(version) || !newer(version,current))return null;
+  if(typeof version!=='string' || !versionPattern.test(version))throw Error('Invalid update version');
+  if(!newer(version,current))return null;
   const {sha256,size}=namedPackages?.[system] || {};
   if(typeof sha256!=='string' || !/^[a-f0-9]{64}$/.test(sha256) ||
      !Number.isSafeInteger(size) || size<1 || size>512*1024*1024)throw Error('Invalid update metadata');
+
   root=path.resolve(root);
   const destination=path.join(root,version);
   const existing=await installedExecutable(destination,version,platform);
+  onAvailable?.(version,Boolean(existing));
   if(existing)return existing;
   await files.mkdir(root,{recursive:true});
   const stage=await files.mkdtemp(path.join(root,'incoming-'));
@@ -65,14 +55,19 @@ async function prepareUpdate(root,current,system=process.platform){
     });
     if(!response.ok || !response.body)throw Error('Update download unavailable');
     const hash=createHash('sha256');
-    let bytes=0;
+    let bytes=0, lastProgress=0;
+    onProgress?.(0,size);
     const verify=new Transform({transform(chunk,encoding,done){
       bytes+=chunk.length;
       if(bytes>size)return done(Error('Update exceeds expected size'));
-      hash.update(chunk);done(null,chunk);
+      hash.update(chunk);
+      const now=Date.now();
+      if(now-lastProgress>=100 && bytes<size){lastProgress=now;onProgress?.(bytes,size);}
+      done(null,chunk);
     }});
     await pipeline(Readable.fromWeb(response.body),verify,fs.createWriteStream(archive,{flags:'wx'}));
     if(bytes!==size || hash.digest('hex')!==sha256)throw Error('Update integrity check failed');
+    onProgress?.(size,size);
 
     const content=path.join(stage,'app');
     const zip=new AdmZip(archive);
@@ -92,12 +87,24 @@ async function prepareUpdate(root,current,system=process.platform){
     }
   }
 }
-function launchUpdate(executable){
-  return new Promise((resolve,reject)=>{
-    const process=spawn(executable,[],{cwd:path.dirname(executable),detached:true,stdio:'ignore',windowsHide:true});
-    process.once('error',reject);
-    process.once('spawn',()=>{process.unref();resolve();});
-  });
+const startupMarker='.lightone-starting';
+const confirmedMarker='.lightone-ready';
+async function hasMarker(executable,marker){
+  try{await files.access(path.join(path.dirname(executable),marker));return true;}
+  catch{return false;}
+}
+const updateWasInterrupted=executable=>hasMarker(executable,startupMarker);
+const updateWasConfirmed=executable=>hasMarker(executable,confirmedMarker);
+async function markUpdateStartup(executable){
+  await files.access(executable,fs.constants.X_OK);
+  await files.writeFile(path.join(path.dirname(executable),startupMarker),'');
+}
+async function confirmUpdateStartup(root,version,executable=process.execPath){
+  const directory=path.resolve(root,version);
+  if(path.dirname(executable)===directory){
+    await files.writeFile(path.join(directory,confirmedMarker),'');
+    await files.unlink(path.join(directory,startupMarker)).catch(()=>{});
+  }
 }
 
-module.exports={latestInstalled,prepareUpdate,launchUpdate};
+module.exports={prepareUpdate,updateWasInterrupted,updateWasConfirmed,markUpdateStartup,confirmUpdateStartup};

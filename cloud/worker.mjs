@@ -75,7 +75,7 @@ export class Room{
   }
   broadcast(exclude){
     const sockets=this.ctx.getWebSockets().filter(s=>s!==exclude && s.readyState===1 && s.deserializeAttachment()?.name);
-    const members=sockets.map(s=>{const {id,name,live}=s.deserializeAttachment();return {id,name,live};});
+    const members=sockets.map(s=>{const {id,name,live,presenceKey}=s.deserializeAttachment();return {id,name,live,presenceKey};});
     const roster=JSON.stringify({type:'members',members});
     for(const s of sockets){try{s.send(roster);}catch{}}
   }
@@ -86,6 +86,10 @@ export class Room{
       if(!p.name){
         if(p.joining || m.type!=='join' || typeof m.name!=='string' || !m.name.trim())return ws.close(1008);
         ws.serializeAttachment({...p,joining:true});
+        if(typeof m.reconnectToken==='string' && uuid.test(m.reconnectToken)){
+          const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m.reconnectToken));
+          p.presenceKey=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+        }
         const iceServers=await credentials(this.env);
         if(ws.readyState!==1)return;
         p.name=m.name.trim().slice(0,40);ws.serializeAttachment(p);

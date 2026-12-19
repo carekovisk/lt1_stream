@@ -1,7 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const {randomUUID, createHmac} = require('node:crypto');
+const {randomUUID, createHash, createHmac} = require('node:crypto');
 const {WebSocketServer, WebSocket} = require('ws');
 
 const publicDir = path.join(__dirname, 'desktop', 'ui');
@@ -33,7 +33,7 @@ function send(ws, message) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
 function roster(room) {
-  const members = [...room.values()].map(({id,name,live}) => ({id,name,live}));
+  const members = [...room.values()].map(({id,name,live,presenceKey}) => ({id,name,live,presenceKey}));
   for (const peer of room.values()) send(peer, {type:'members',members});
 }
 async function iceServers(id) {
@@ -78,6 +78,9 @@ sockets.on('connection',(ws,key) => {
         const target = rooms.get(key) || new Map();
         if (target.size >= 48) return ws.close(1008,'Sala cheia');
         room = target; rooms.set(key,room);
+        if(typeof m.reconnectToken==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(m.reconnectToken)){
+          ws.presenceKey=createHash('sha256').update(m.reconnectToken).digest('hex');
+        }
         ws.name=m.name.trim().slice(0,40); ws.live=false; room.set(ws.id,ws);
         send(ws,{type:'joined',id:ws.id,iceServers:servers}); roster(room); return;
       }
