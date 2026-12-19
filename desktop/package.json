@@ -1,6 +1,6 @@
 {
   "name": "discstream-desktop",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "main": "main.cjs",
   "dependencies": {
     "adm-zip": "0.5.17",

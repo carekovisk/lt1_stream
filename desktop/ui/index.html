@@ -88,6 +88,10 @@
   <p id="updateMessage" role="status"></p>
   <progress id="updateProgress" max="100" aria-label="Progresso do download" hidden></progress>
   <p id="updateBytes" hidden></p>
+  <details id="updateDiagnostics" hidden>
+    <summary>Detalhes do erro</summary>
+    <pre id="updateError"></pre>
+  </details>
   <div class="mode-options">
     <button type="button" id="retryUpdate" hidden>Tentar novamente</button>
     <button type="button" id="restartUpdate" hidden>Reiniciar para usar</button>

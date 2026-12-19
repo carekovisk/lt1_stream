@@ -8,6 +8,9 @@
 :is(#invite,#streamLayout) svg,.stream-mute svg{width:20px;height:20px}
 #appVersion{color:var(--muted);font-size:.72rem;font-weight:500;letter-spacing:0}
 button,input,select{font:inherit}button{cursor:pointer;background:var(--accent);border:0;border-radius:6px;color:white;padding:.63rem 1rem;font-weight:600}button:hover{filter:brightness(1.1)}button:disabled{cursor:default;opacity:.6}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9b2ff;outline-offset:2px}#updateProgress{width:100%;height:13px;accent-color:var(--accent)}#updateBytes{margin:.4rem 0 0;color:var(--muted);font-variant-numeric:tabular-nums}#updateNotice .mode-options{margin-top:1rem}
+#updateDiagnostics{margin-top:.75rem;color:var(--muted)}
+#updateDiagnostics summary{cursor:pointer}
+#updateError{max-height:40vh;overflow:auto;margin:.5rem 0 0;padding:.65rem;background:#191a20;border-radius:5px;font-size:.78rem;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 main{flex:1;display:flex;flex-direction:column;min-height:0}#entry,dialog{width:min(90vw,26rem);background:#2a2b32;border:1px solid var(--border);border-radius:12px;padding:1.6rem}#entry{margin:auto;align-self:center}#entry h1,dialog h2{margin:0 0 1.25rem}#entry button{width:100%}.entry-actions{display:grid;gap:.65rem}#createRoom{background:#303138;color:#e3e4ec}label{display:block;margin:1rem 0;color:var(--muted)}input,select{display:block;width:100%;margin-top:5px;background:#191a20;border:1px solid #464852;border-radius:5px;color:#f1f2f7;padding:.65rem}dialog::backdrop{background:#111217b8}
 .notice-banner{position:relative;padding:12px 20px;background:#2d3048;border-bottom:1px solid #494e73}#notice p{display:inline;margin:0}
 .notice-banner.dismissible{padding-block:8px;padding-inline-end:36px}

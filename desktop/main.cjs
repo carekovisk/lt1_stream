@@ -3,7 +3,8 @@ const path=require('node:path');
 const {prepareUpdate,updateWasInterrupted,updateWasConfirmed,markUpdateStartup,confirmUpdateStartup}=require('./updater.cjs');
 const {pathToFileURL}=require('node:url');
 const {execFile}=require('node:child_process');
-const run=require('node:util').promisify(execFile);
+const {inspect,promisify}=require('node:util');
+const run=promisify(execFile);
 const {findWindowProcess,findWindowsProcesses,listAudioProcesses,leagueAudioSources,listWindows,mergeWindowSources,leagueWindow,chooseLeagueWindow}=require('./window-audio.cjs');
 const ui='discstream://app/index.html';
 protocol.registerSchemesAsPrivileged([{scheme:'discstream',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
@@ -265,7 +266,6 @@ app.whenReady().then(async()=>{
     updateLeagueAudio(leagueFollow);
   });
   handler('stop',stopCapture);
-  handler('restart-update',()=>prepared && restart(prepared));
   let checking=false;
   let update={phase:app.isPackaged?'checking':'current'};
   const showUpdate=()=>{if(!win.isDestroyed())win.webContents.send('update-status',{installedVersion:version,...update});};
@@ -273,6 +273,15 @@ app.whenReady().then(async()=>{
     update={phase,...details};
     showUpdate();
   }
+  function reportUpdateError(phase,version,message,error){
+    console.warn(message,error);
+    publishUpdate(phase,{version,diagnostics:inspect(error,{colors:false})});
+  }
+  handler('restart-update',async()=>{
+    if(!prepared)return;
+    try{await restart(prepared);}
+    catch(error){reportUpdateError('restart-failed',update.version,'Could not restart update:',error);}
+  });
   async function checkUpdate(){
     if(!app.isPackaged || checking || prepared)return;
     const previouslyCurrent=update.phase==='current';
@@ -287,23 +296,26 @@ app.whenReady().then(async()=>{
         publishUpdate(received===total?'preparing':'downloading',{version:nextVersion,received,total});
       });
       if(prepared){
-        let interrupted=await updateWasInterrupted(prepared);
+        const interrupted=await updateWasInterrupted(prepared);
         if(!previouslyCurrent && !interrupted && await updateWasConfirmed(prepared)){
           try{await restart(prepared);return;}
-          catch(error){console.warn('Could not open confirmed update:',error.message);interrupted=true;}
+          catch(error){
+            reportUpdateError('restart-failed',nextVersion,'Could not open confirmed update:',error);
+            return;
+          }
         }
         publishUpdate(interrupted?'restart-failed':'ready',{version:nextVersion});
       }else publishUpdate('current');
     }catch(error){
-      if(nextVersion || !previouslyCurrent)publishUpdate('failed',{version:nextVersion});
-      console.warn('Could not prepare update:',error.message);
+      if(nextVersion || !previouslyCurrent)reportUpdateError('failed',nextVersion,'Could not prepare update:',error);
+      else console.warn('Could not check for updates:',error);
     }finally{checking=false;}
   }
   handler('retry-update',checkUpdate);
   win.webContents.on('did-finish-load',showUpdate);
   win.webContents.once('did-finish-load',async()=>{
     if(app.isPackaged){
-      await confirmUpdateStartup(updatesDirectory,version).catch(error=>console.warn('Could not confirm update startup:',error.message));
+      await confirmUpdateStartup(updatesDirectory,version).catch(error=>console.warn('Could not confirm update startup:',error));
     }
     await checkUpdate();
   });

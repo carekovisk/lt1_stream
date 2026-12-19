@@ -18,16 +18,40 @@ function newer(version,current){
   return difference!==-1 && parts[difference]>installed[difference];
 }
 async function installedExecutable(directory,version,platform){
+  let metadata;
   try{
-    const metadata=JSON.parse(await files.readFile(path.join(directory,'resources','app','package.json'),'utf8'));
-    if(metadata.version!==version)return null;
-    for(const name of [platform.executable,platform.legacy]){
-      const executable=path.join(directory,name);
-      try{await files.access(executable,fs.constants.X_OK);return executable;}
-      catch{}
+    metadata=JSON.parse(await files.readFile(path.join(directory,'resources','app','package.json'),'utf8'));
+  }catch(error){
+    if(error.code==='ENOENT' || error.code==='ENOTDIR' || error instanceof SyntaxError)return null;
+    throw error;
+  }
+  if(metadata?.version!==version)return null;
+  for(const name of [platform.executable,platform.legacy]){
+    const executable=path.join(directory,name);
+    try{await files.access(executable,fs.constants.X_OK);return executable;}
+    catch(error){if(error.code!=='ENOENT')throw error;}
+  }
+  return null;
+}
+async function extractUpdate(archive,directory){
+  const zip=new AdmZip(await files.readFile(archive));
+  for(const entry of zip.getEntries()){
+    const name=entry.entryName.replaceAll('\\','/').replace(/\/$/,'');
+    const parts=name.split('/');
+    if(parts.some(part=>!part || part==='.' || part==='..' || /[:\0]/.test(part)) ||
+       (process.platform==='win32' && parts.some(part=>/[. ]$/.test(part) ||
+         /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part)))){
+      throw Error('Invalid update archive path: '+entry.entryName);
     }
-    return null;
-  }catch{return null;}
+    const target=path.join(directory,...parts);
+    if(entry.isDirectory){
+      await files.mkdir(target,{recursive:true});
+    }else{
+      await files.mkdir(path.dirname(target),{recursive:true});
+      // Use Node's filesystem calls so their original errors reach the caller.
+      await files.writeFile(target,entry.getData(),{flag:'wx'});
+    }
+  }
 }
 async function prepareUpdate(root,current,system=process.platform,onAvailable,onProgress){
   const platform=platforms[system];
@@ -70,20 +94,24 @@ async function prepareUpdate(root,current,system=process.platform,onAvailable,on
     onProgress?.(size,size);
 
     const content=path.join(stage,'app');
-    const zip=new AdmZip(archive);
-    await zip.extractAllToAsync(content,false,system==='linux');
+    await extractUpdate(archive,content);
     if(system==='linux'){
       for(const name of [platform.executable,'chrome_crashpad_handler','chrome-sandbox']){
         await files.chmod(path.join(content,name),0o755);
       }
     }
-    if(!await installedExecutable(content,version,platform))throw Error('Invalid update archive');
+    const executable=await installedExecutable(content,version,platform);
+    if(!executable)throw Error('Invalid update archive');
     try{await files.rename(content,destination);}
-    catch(error){if(!await installedExecutable(destination,version,platform))throw error;}
-    return path.join(destination,platform.executable);
+    catch(error){
+      const installed=await installedExecutable(destination,version,platform);
+      if(!installed)throw error;
+      return installed;
+    }
+    return path.join(destination,path.basename(executable));
   }finally{
     if(path.dirname(stage)===root && path.basename(stage).startsWith('incoming-')){
-      await files.rm(stage,{recursive:true,force:true}).catch(()=>{});
+      await files.rm(stage,{recursive:true,force:true}).catch(error=>console.warn('Could not clean up update files:',error));
     }
   }
 }

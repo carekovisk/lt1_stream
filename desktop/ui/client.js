@@ -115,22 +115,26 @@ let updateRequired=Boolean(desktop);
 if(desktop){
   const dialog=el('updateNotice'), progress=el('updateProgress'), bytes=el('updateBytes');
   const restart=el('restartUpdate'), retry=el('retryUpdate');
+  const details=el('updateDiagnostics'), errorOutput=el('updateError');
   const messages={
     checking:'Verificando se há uma atualização obrigatória.',
     downloading:'Baixando a atualização.',
     preparing:'Verificando os arquivos e preparando a nova versão.',
     ready:'Atualização pronta. Reinicie para usar o aplicativo.',
-    'restart-failed':'A nova versão não abriu da última vez. Tente reiniciar novamente.',
-    failed:'Não foi possível concluir a atualização. Verifique sua conexão e tente novamente.'
+    'restart-failed':'Não foi possível abrir a nova versão. Tente reiniciar novamente.',
+    failed:'Não foi possível concluir a atualização. Tente novamente.'
   };
   const format=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
-  function showUpdate({version,phase,received=0,total=0,installedVersion}){
+  function showUpdate({version,phase,received=0,total=0,installedVersion,diagnostics}){
     if(installedVersion){
       const label=el('appVersion');
       label.textContent='v'+installedVersion;
       label.hidden=false;
     }
     updateRequired=phase!=='current';
+    details.hidden=!diagnostics;
+    errorOutput.textContent=diagnostics || '';
+    if(!diagnostics)details.open=false;
     el('entry').inert=updateRequired;
     el('room').inert=updateRequired;
     if(!updateRequired){
